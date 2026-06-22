@@ -60,10 +60,10 @@ class TestParseUnifiedDiff:
         """An empty diff string should return an empty files list and zero summary."""
         result = parse_unified_diff("")
         assert result["files"] == [], f"Expected empty files, got {result['files']}"
-        assert result["total_files"] == 0
-        assert result["total_additions"] == 0
-        assert result["total_deletions"] == 0
-        assert result["languages"] == []
+        assert result["summary"]["total_files"] == 0
+        assert result["summary"]["total_additions"] == 0
+        assert result["summary"]["total_deletions"] == 0
+        assert result["summary"]["languages"] == []
 
 
 class TestFetchDiffLocal:
@@ -73,7 +73,7 @@ class TestFetchDiffLocal:
         """fetch_diff_local should run without error on the current repo."""
         result = fetch_diff_local(local_path=".", base_branch="HEAD")
         assert "files" in result
-        assert "total_files" in result
+        assert "summary" in result
         assert isinstance(result["files"], list)
 
 
@@ -89,5 +89,7 @@ class TestFetchDiffDispatcher:
         """Local mode should return a dict with expected keys."""
         result = fetch_diff(source="local", local_path=".", base_branch="HEAD")
         assert isinstance(result, dict)
-        for key in ("files", "total_files", "total_additions", "total_deletions", "languages"):
-            assert key in result, f"Missing key: {key}"
+        assert "files" in result, "Missing key: files"
+        assert "summary" in result, "Missing key: summary"
+        for key in ("total_files", "total_additions", "total_deletions", "languages"):
+            assert key in result["summary"], f"Missing key in summary: {key}"

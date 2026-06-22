@@ -73,19 +73,24 @@ def parse_unified_diff(diff_text: str) -> Dict[str, Any]:
     dict
         A dictionary with keys:
         - ``files``: list of per-file dictionaries
-        - ``total_files``, ``total_additions``,
+        - ``summary``: dict with keys ``total_files``, ``total_additions``,
           ``total_deletions``, ``languages``
     """
     if not diff_text or not diff_text.strip():
         return {
             "files": [],
-            "total_files": 0,
-            "total_additions": 0,
-            "total_deletions": 0,
-            "languages": [],
+            "summary": {
+                "total_files": 0,
+                "total_additions": 0,
+                "total_deletions": 0,
+                "languages": [],
+            },
         }
 
-    patch_set = unidiff.PatchSet.from_string(diff_text)
+    try:
+        patch_set = unidiff.PatchSet.from_string(diff_text)
+    except unidiff.errors.UnidiffParseError as exc:
+        raise ValueError(f"Failed to parse unified diff: {exc}") from exc
     files: List[Dict[str, Any]] = []
     total_additions = 0
     total_deletions = 0
@@ -138,10 +143,12 @@ def parse_unified_diff(diff_text: str) -> Dict[str, Any]:
 
     return {
         "files": files,
-        "total_files": len(files),
-        "total_additions": total_additions,
-        "total_deletions": total_deletions,
-        "languages": languages,
+        "summary": {
+            "total_files": len(files),
+            "total_additions": total_additions,
+            "total_deletions": total_deletions,
+            "languages": languages,
+        },
     }
 
 
@@ -179,24 +186,17 @@ def fetch_diff_local(
             encoding="utf-8",
         )
     except (FileNotFoundError, OSError) as exc:
-        # Git not available or path invalid — return empty result
-        return {
-            "files": [],
-            "total_files": 0,
-            "total_additions": 0,
-            "total_deletions": 0,
-            "languages": [],
-            "error": str(exc),
-        }
+        raise RuntimeError(f"Failed to run git: {exc}") from exc
+
+    if proc.returncode != 0:
+        stderr = (proc.stderr or "").strip()
+        raise RuntimeError(
+            f"git diff failed with exit code {proc.returncode}"
+            + (f": {stderr}" if stderr else "")
+        )
 
     diff_text = proc.stdout or ""
-    result = parse_unified_diff(diff_text)
-
-    # Surface git stderr as a warning if present
-    if proc.stderr and proc.stderr.strip():
-        result["git_stderr"] = proc.stderr.strip()
-
-    return result
+    return parse_unified_diff(diff_text)
 
 
 # ---------------------------------------------------------------------------
