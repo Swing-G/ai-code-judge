@@ -1,0 +1,13 @@
+diff --git a/src/AuthService.java b/src/AuthService.java
+index 1234567..abcdefg 100644
+--- a/src/AuthService.java
++++ b/src/AuthService.java
+@@ -11,5 +11,7 @@ public class AuthService {
+     }
+     public User authenticate(String username, String password) {
+-        return user != null ? user : null;
++        if (user == null) {
++            throw new RuntimeException("User not found");
++        }
+     }
+ }
