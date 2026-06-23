@@ -124,6 +124,18 @@ class TestMissingRequestValidationRule:
         results = rule.match(hunks, "UserController.java", "java")
         assert len(results) == 0
 
+    def test_allows_validated_annotation(self):
+        """Should NOT flag controller method that has @Validated annotation."""
+        rule = MissingRequestValidationRule()
+        hunks = make_hunk([
+            '@PostMapping("/create")',
+            'public ResponseEntity<User> createUser(@Validated @RequestBody User user) {',
+            '    return ResponseEntity.ok(userService.save(user));',
+            '}',
+        ])
+        results = rule.match(hunks, "UserController.java", "java")
+        assert len(results) == 0
+
 
 # ---------------------------------------------------------------------------
 # RawSqlConcatRule

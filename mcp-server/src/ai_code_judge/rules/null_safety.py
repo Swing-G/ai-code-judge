@@ -183,7 +183,7 @@ class MissingRequestValidationRule(BaseRule):
 
     _PUBLIC_METHOD = re.compile(r"\bpublic\b")
     _RESPONSE_TYPE = re.compile(r"\b(ResponseEntity|Result)\b")
-    _VALID_ANNOTATION = re.compile(r"@Valid\b")
+    _VALID_ANNOTATION = re.compile(r"@(?:Valid|Validated)\b")
 
     def match(self, hunks: list, file_path: str, language: str) -> list:
         """Scan hunks for unvalidated Controller methods."""
