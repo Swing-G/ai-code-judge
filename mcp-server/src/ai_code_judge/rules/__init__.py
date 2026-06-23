@@ -12,6 +12,13 @@ from ai_code_judge.rules.sql import RawSqlConcatRule
 from ai_code_judge.rules.auth import PublicSensitiveEndpointRule
 from ai_code_judge.rules.concurrency import SynchronizedOnRequestRule
 from ai_code_judge.rules.resource_leak import ConnectionNoFinallyRule
+from ai_code_judge.rules.python_rules import (
+    BareExceptRule,
+    SqlInjectionFStringRule,
+    RequestWithoutTimeoutRule,
+    MutableDefaultArgRule,
+    OsSystemInjectionRule,
+)
 
 ALL_RULES = [
     HardcodedSecretRule(),
@@ -23,6 +30,11 @@ ALL_RULES = [
     PublicSensitiveEndpointRule(),
     SynchronizedOnRequestRule(),
     ConnectionNoFinallyRule(),
+    BareExceptRule(),
+    SqlInjectionFStringRule(),
+    RequestWithoutTimeoutRule(),
+    MutableDefaultArgRule(),
+    OsSystemInjectionRule(),
 ]
 
 __all__ = [
@@ -37,4 +49,9 @@ __all__ = [
     "PublicSensitiveEndpointRule",
     "SynchronizedOnRequestRule",
     "ConnectionNoFinallyRule",
+    "BareExceptRule",
+    "SqlInjectionFStringRule",
+    "RequestWithoutTimeoutRule",
+    "MutableDefaultArgRule",
+    "OsSystemInjectionRule",
 ]
