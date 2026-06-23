@@ -1,11 +1,15 @@
 """Tests for the fetch_diff tool."""
 
 import os
+from unittest import mock
+
 import pytest
 
 from ai_code_judge.tools.fetch_diff import (
     fetch_diff,
     fetch_diff_local,
+    fetch_diff_pr,
+    parse_pr_url,
     parse_unified_diff,
 )
 
@@ -80,9 +84,9 @@ class TestFetchDiffLocal:
 class TestFetchDiffDispatcher:
     """Tests for the fetch_diff dispatcher function."""
 
-    def test_fetch_diff_pr_mode_raises_not_implemented(self):
-        """PR mode should raise NotImplementedError for now."""
-        with pytest.raises(NotImplementedError):
+    def test_fetch_diff_pr_mode_requires_url(self):
+        """PR mode should raise ValueError when pr_url is missing."""
+        with pytest.raises(ValueError, match="pr_url is required"):
             fetch_diff(source="pr")
 
     def test_fetch_diff_local_mode_returns_dict(self):
@@ -93,3 +97,101 @@ class TestFetchDiffDispatcher:
         assert "summary" in result, "Missing key: summary"
         for key in ("total_files", "total_additions", "total_deletions", "languages"):
             assert key in result["summary"], f"Missing key in summary: {key}"
+
+
+# ---------------------------------------------------------------------------
+# Task 3: GitHub PR mode
+# ---------------------------------------------------------------------------
+
+
+class TestParsePrUrl:
+    """Tests for parse_pr_url — extracting owner/repo/number from GitHub URLs."""
+
+    def test_standard_pr_url(self):
+        """Should extract owner, repo, and PR number from a standard GitHub PR URL."""
+        owner, repo, number = parse_pr_url(
+            "https://github.com/owner/repo/pull/123"
+        )
+        assert owner == "owner"
+        assert repo == "repo"
+        assert number == 123
+
+    def test_trailing_slash(self):
+        """Should handle a trailing slash in the PR URL."""
+        owner, repo, number = parse_pr_url(
+            "https://github.com/owner/repo/pull/123/"
+        )
+        assert owner == "owner"
+        assert repo == "repo"
+        assert number == 123
+
+    def test_invalid_url_raises_valueerror(self):
+        """Should raise ValueError for URLs that don't match the PR pattern."""
+        invalid_urls = [
+            "https://github.com/owner/repo",
+            "https://github.com/owner/repo/issues/123",
+            "https://github.com/owner/repo/pull/not-a-number",
+            "not-a-url-at-all",
+        ]
+        for url in invalid_urls:
+            with pytest.raises(ValueError, match="Invalid GitHub PR URL"):
+                parse_pr_url(url)
+
+
+class TestFetchDiffPr:
+    """Tests for fetch_diff_pr — fetching and parsing GitHub PR diffs."""
+
+    def test_fetch_diff_pr_basic(self):
+        """Should fetch a PR diff via the GitHub API and parse it."""
+        sample_diff = read_fixture("sample.diff")
+        pr_url = "https://github.com/testowner/testrepo/pull/42"
+
+        mock_response = mock.Mock()
+        mock_response.status_code = 200
+        mock_response.text = sample_diff
+
+        with mock.patch(
+            "ai_code_judge.tools.fetch_diff.httpx.Client"
+        ) as mock_client_cls:
+            mock_client = mock_client_cls.return_value
+            mock_client.__enter__.return_value.get.return_value = mock_response
+
+            result = fetch_diff_pr(pr_url)
+
+        assert isinstance(result, dict)
+        assert "files" in result
+        assert "summary" in result
+        assert len(result["files"]) == 1
+        assert result["files"][0]["path"] == "src/AuthService.java"
+
+        # Verify the correct URL was called
+        mock_client.__enter__.return_value.get.assert_called_once_with(
+            "https://api.github.com/repos/testowner/testrepo/pulls/42",
+            headers={"Accept": "application/vnd.github.v3.diff"},
+        )
+
+    def test_fetch_diff_pr_with_token(self):
+        """Should include the Authorization header when a token is provided."""
+        sample_diff = read_fixture("sample.diff")
+        pr_url = "https://github.com/testowner/testrepo/pull/42"
+        token = "ghp_fake_token_12345"
+
+        mock_response = mock.Mock()
+        mock_response.status_code = 200
+        mock_response.text = sample_diff
+
+        with mock.patch(
+            "ai_code_judge.tools.fetch_diff.httpx.Client"
+        ) as mock_client_cls:
+            mock_client = mock_client_cls.return_value
+            mock_client.__enter__.return_value.get.return_value = mock_response
+
+            fetch_diff_pr(pr_url, token=token)
+
+        mock_client.__enter__.return_value.get.assert_called_once_with(
+            "https://api.github.com/repos/testowner/testrepo/pulls/42",
+            headers={
+                "Accept": "application/vnd.github.v3.diff",
+                "Authorization": f"Bearer {token}",
+            },
+        )

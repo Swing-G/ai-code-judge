@@ -9,9 +9,11 @@ Provides:
 from __future__ import annotations
 
 import os
+import re
 import subprocess
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
+import httpx
 import unidiff
 
 # ---------------------------------------------------------------------------
@@ -200,6 +202,97 @@ def fetch_diff_local(
 
 
 # ---------------------------------------------------------------------------
+# PR URL parser
+# ---------------------------------------------------------------------------
+
+_PR_URL_RE = re.compile(r"github\.com/([^/]+)/([^/]+)/pull/(\d+)/?$")
+
+
+def parse_pr_url(pr_url: str) -> Tuple[str, str, int]:
+    """Extract (owner, repo, pr_number) from a GitHub PR URL.
+
+    Parameters
+    ----------
+    pr_url : str
+        A GitHub pull request URL, e.g.
+        ``https://github.com/owner/repo/pull/123``.
+
+    Returns
+    -------
+    tuple[str, str, int]
+        A tuple of ``(owner, repo, pr_number)``.
+
+    Raises
+    ------
+    ValueError
+        If *pr_url* does not match the expected GitHub PR URL pattern.
+    """
+    match = _PR_URL_RE.search(pr_url)
+    if not match:
+        raise ValueError(
+            f"Invalid GitHub PR URL: {pr_url!r}. "
+            f"Expected pattern: https://github.com/<owner>/<repo>/pull/<number>"
+        )
+    return match.group(1), match.group(2), int(match.group(3))
+
+
+# ---------------------------------------------------------------------------
+# PR fetcher
+# ---------------------------------------------------------------------------
+
+_GITHUB_API_BASE = "https://api.github.com/repos"
+
+
+def fetch_diff_pr(pr_url: str, token: Optional[str] = None) -> Dict[str, Any]:
+    """Fetch a GitHub PR diff via the API and parse it.
+
+    Parameters
+    ----------
+    pr_url : str
+        GitHub PR URL (e.g. ``https://github.com/owner/repo/pull/123``).
+    token : str, optional
+        GitHub personal access token for authentication (avoids rate limits).
+
+    Returns
+    -------
+    dict
+        Structured diff output (see :func:`parse_unified_diff`).
+
+    Raises
+    ------
+    ValueError
+        If the PR is not found (404) or the rate limit is exceeded (403),
+        or if the URL cannot be parsed.
+    """
+    owner, repo, pr_number = parse_pr_url(pr_url)
+
+    url = f"{_GITHUB_API_BASE}/{owner}/{repo}/pulls/{pr_number}"
+    headers: Dict[str, str] = {"Accept": "application/vnd.github.v3.diff"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    with httpx.Client(timeout=30) as client:
+        response = client.get(url, headers=headers)
+
+    if response.status_code == 404:
+        raise ValueError(
+            f"PR not found: {pr_url!r}. "
+            f"The repository or pull request may not exist, "
+            f"or may be in a private repository."
+        )
+    if response.status_code == 403:
+        raise ValueError(
+            f"Rate limit exceeded for {pr_url!r}. "
+            f"Provide a GitHub token or wait before retrying."
+        )
+
+    response.raise_for_status()
+
+    diff_text = response.text or ""
+    return parse_unified_diff(diff_text)
+
+
+# ---------------------------------------------------------------------------
 # Dispatcher
 # ---------------------------------------------------------------------------
 
@@ -211,7 +304,7 @@ def fetch_diff(
     token: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Fetch a diff from either a local repo (``source="local"``) or a
-    GitHub pull request (``source="pr"`` — not yet implemented).
+    GitHub pull request (``source="pr"``).
 
     Parameters
     ----------
@@ -243,9 +336,11 @@ def fetch_diff(
         )
 
     if source == "pr":
-        raise NotImplementedError(
-            "PR-based diff fetching is not yet implemented. Use source='local'."
-        )
+        if not pr_url:
+            raise ValueError(
+                "pr_url is required when source='pr'"
+            )
+        return fetch_diff_pr(pr_url, token=token)
 
     raise ValueError(
         f"Unknown diff source: {source!r}. Expected 'local' or 'pr'."
