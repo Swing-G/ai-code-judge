@@ -1,0 +1,4 @@
+# Cursor Rule: AI Code Judge
+When reviewing AI-generated code changes, use the ai-code-judge MCP tools:
+- mcp__ai-code-judge__tool_fetch_diff, mcp__ai-code-judge__tool_parse_requirements, mcp__ai-code-judge__tool_scan_risk_patterns, mcp__ai-code-judge__tool_check_test_coverage, mcp__ai-code-judge__tool_compare_api_consistency
+Follow the standard report template from the ai-code-judge project.
