@@ -206,28 +206,7 @@ def parse_openapi_endpoints(api_doc_path: str) -> Dict[str, Any]:
     with open(api_doc_path, "r", encoding="utf-8") as fh:
         spec = yaml.safe_load(fh)
 
-    result: Dict[str, Any] = {}
-
-    for path, methods in spec.get("paths", {}).items():
-        result[path] = {}
-        for method, details in methods.items():
-            if method in ("parameters", "servers", "summary", "description"):
-                continue  # path-level metadata, not an HTTP method
-
-            entry: Dict[str, Any] = {"responses": {}}
-
-            for status, response in details.get("responses", {}).items():
-                fields: List[str] = []
-                content = response.get("content", {})
-                for _media_type, media_spec in content.items():
-                    schema = media_spec.get("schema", {})
-                    props = schema.get("properties", {})
-                    fields = list(props.keys())
-                entry["responses"][status] = {"fields": fields}
-
-            result[path][method] = entry
-
-    return result
+    return _flatten_openapi_spec(spec)
 
 
 def compare_api_consistency(
@@ -506,21 +485,54 @@ def _parse_openapi_from_url(api_doc_url: str) -> Dict[str, Any]:
         response.raise_for_status()
         spec = yaml.safe_load(response.text)
 
+    return _flatten_openapi_spec(spec)
+
+
+def _flatten_openapi_spec(spec: dict) -> Dict[str, Any]:
+    """Flatten an OpenAPI spec into a dict keyed by path and HTTP method.
+
+    Parameters
+    ----------
+    spec : dict
+        Parsed OpenAPI 3.x specification (from YAML or JSON).
+
+    Returns
+    -------
+    dict
+        A dictionary of the form::
+
+            {
+                "/path": {
+                    "get": {
+                        "responses": {
+                            "200": {"fields": ["id", "name"]},
+                            "400": {"fields": []},
+                        }
+                    }
+                }
+            }
+    """
     result: Dict[str, Any] = {}
+
     for path, methods in spec.get("paths", {}).items():
         result[path] = {}
         for method, details in methods.items():
             if method in ("parameters", "servers", "summary", "description"):
-                continue
+                continue  # path-level metadata, not an HTTP method
+
             entry: Dict[str, Any] = {"responses": {}}
+
             for status, response in details.get("responses", {}).items():
                 fields: List[str] = []
                 content = response.get("content", {})
-                for _mt, ms in content.items():
-                    props = ms.get("schema", {}).get("properties", {})
+                for _media_type, media_spec in content.items():
+                    schema = media_spec.get("schema", {})
+                    props = schema.get("properties", {})
                     fields = list(props.keys())
                 entry["responses"][status] = {"fields": fields}
+
             result[path][method] = entry
+
     return result
 
 
