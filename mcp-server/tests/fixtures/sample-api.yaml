@@ -1,0 +1,48 @@
+openapi: "3.0.0"
+info:
+  title: Sample API
+  version: "1.0.0"
+paths:
+  /api/auth/phone-login:
+    post:
+      summary: Phone login
+      operationId: phoneLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - phone
+                - code
+              properties:
+                phone:
+                  type: string
+                  description: Phone number
+                code:
+                  type: string
+                  description: Verification code
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    description: JWT access token
+                  userId:
+                    type: integer
+                    description: User ID
+                  nickname:
+                    type: string
+                    description: User display name
+        "400":
+          description: Bad request — missing or invalid parameters
+        "429":
+          description: Too many requests — rate limit exceeded
+        "500":
+          description: Internal server error
