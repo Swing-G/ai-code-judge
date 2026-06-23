@@ -286,7 +286,13 @@ def fetch_diff_pr(pr_url: str, token: Optional[str] = None) -> Dict[str, Any]:
             f"Provide a GitHub token or wait before retrying."
         )
 
-    response.raise_for_status()
+    try:
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise ValueError(
+            f"GitHub API returned HTTP {exc.response.status_code} "
+            f"for {pr_url!r}"
+        ) from exc
 
     diff_text = response.text or ""
     return parse_unified_diff(diff_text)
@@ -326,8 +332,9 @@ def fetch_diff(
 
     Raises
     ------
-    NotImplementedError
-        When ``source="pr"`` (not yet implemented).
+    ValueError
+        If *source* is ``"pr"`` but *pr_url* is not provided, or if
+        *source* has an unrecognised value.
     """
     if source == "local":
         return fetch_diff_local(

@@ -195,3 +195,35 @@ class TestFetchDiffPr:
                 "Authorization": f"Bearer {token}",
             },
         )
+
+    def test_fetch_diff_pr_404_raises_valueerror(self):
+        """Should raise ValueError when GitHub API returns 404."""
+        pr_url = "https://github.com/testowner/testrepo/pull/42"
+
+        mock_response = mock.Mock()
+        mock_response.status_code = 404
+
+        with mock.patch(
+            "ai_code_judge.tools.fetch_diff.httpx.Client"
+        ) as mock_client_cls:
+            mock_client = mock_client_cls.return_value
+            mock_client.__enter__.return_value.get.return_value = mock_response
+
+            with pytest.raises(ValueError, match="PR not found"):
+                fetch_diff_pr(pr_url)
+
+    def test_fetch_diff_pr_403_raises_valueerror(self):
+        """Should raise ValueError when GitHub API returns 403 (rate limit)."""
+        pr_url = "https://github.com/testowner/testrepo/pull/42"
+
+        mock_response = mock.Mock()
+        mock_response.status_code = 403
+
+        with mock.patch(
+            "ai_code_judge.tools.fetch_diff.httpx.Client"
+        ) as mock_client_cls:
+            mock_client = mock_client_cls.return_value
+            mock_client.__enter__.return_value.get.return_value = mock_response
+
+            with pytest.raises(ValueError, match="Rate limit exceeded"):
+                fetch_diff_pr(pr_url)
