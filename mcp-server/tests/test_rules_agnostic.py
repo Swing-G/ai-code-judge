@@ -266,4 +266,4 @@ class TestAllRules:
         rule_types = [type(r) for r in ALL_RULES]
         assert HardcodedSecretRule in rule_types
         assert TodoMarkerRule in rule_types
-        assert len(ALL_RULES) == 2
+        assert len(ALL_RULES) == 9
