@@ -530,7 +530,9 @@ def check_test_coverage(
         tested_lower = {m.lower() for m in tested_methods}
         untested_methods = [m for m in added_methods if m.lower() not in tested_lower]
 
-        total_tested += len(tested_methods)
+        # Only count tested methods that overlap with added_methods
+        overlap = [m for m in added_methods if m.lower() in tested_lower]
+        total_tested += len(overlap)
         total_untested += len(untested_methods)
 
         if not existing_test:
