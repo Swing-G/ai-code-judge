@@ -5,9 +5,15 @@ from ai_code_judge.tools.fetch_diff import (
     fetch_diff_local,
     parse_unified_diff,
 )
+from ai_code_judge.tools.parse_requirements import (
+    detect_ambiguities,
+    parse_requirements,
+)
 
 __all__ = [
+    "detect_ambiguities",
     "fetch_diff",
     "fetch_diff_local",
+    "parse_requirements",
     "parse_unified_diff",
 ]
